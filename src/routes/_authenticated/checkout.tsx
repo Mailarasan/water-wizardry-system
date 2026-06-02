@@ -1,0 +1,112 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
+import { useCart } from "@/lib/cart-context";
+import { formatPrice } from "@/lib/format";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/_authenticated/checkout")({
+  component: Checkout,
+});
+
+function Checkout() {
+  const { user } = useAuth();
+  const { items, total, clear } = useCart();
+  const nav = useNavigate();
+  const [addressId, setAddressId] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const { data: addresses, isLoading } = useQuery({
+    queryKey: ["addresses", user?.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("addresses").select("*").order("is_default", { ascending: false });
+      if (error) throw error;
+      if (data && data.length && !addressId) setAddressId(data.find((a) => a.is_default)?.id ?? data[0].id);
+      return data;
+    },
+    enabled: !!user,
+  });
+
+  const placeOrder = async () => {
+    if (!addressId) return toast.error("Choose a delivery address");
+    if (items.length === 0) return toast.error("Cart is empty");
+    setBusy(true);
+    const addr = addresses!.find((a) => a.id === addressId)!;
+    const { data: order, error } = await supabase.from("orders").insert({
+      user_id: user!.id,
+      total_amount: total,
+      delivery_address: addr,
+      notes: notes || null,
+    }).select().single();
+    if (error || !order) { setBusy(false); return toast.error(error?.message ?? "Failed"); }
+    const { error: itemsErr } = await supabase.from("order_items").insert(
+      items.map((i) => ({ order_id: order.id, product_id: i.id, product_name: i.name, unit_price: i.price, quantity: i.quantity }))
+    );
+    setBusy(false);
+    if (itemsErr) return toast.error(itemsErr.message);
+    clear();
+    toast.success("Order placed!");
+    nav({ to: "/orders/$id", params: { id: order.id } });
+  };
+
+  if (items.length === 0) {
+    return <Card className="p-8 text-center"><p>Your cart is empty.</p><Button asChild className="mt-4"><Link to="/">Shop water</Link></Button></Card>;
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Checkout</h1>
+        <Card className="p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Delivery address</h2>
+            <Button variant="outline" size="sm" asChild><Link to="/addresses">Manage</Link></Button>
+          </div>
+          {isLoading ? <p className="mt-4 text-sm text-muted-foreground">Loading…</p> :
+            !addresses?.length ? (
+              <div className="mt-4 rounded-lg border border-dashed p-4 text-sm">
+                No addresses yet. <Link to="/addresses" className="text-primary underline">Add one</Link>.
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2">
+                {addresses.map((a) => (
+                  <label key={a.id} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 ${addressId === a.id ? "border-primary bg-accent/40" : ""}`}>
+                    <input type="radio" name="addr" checked={addressId === a.id} onChange={() => setAddressId(a.id)} className="mt-1" />
+                    <div className="text-sm">
+                      <div className="font-medium">{a.label}</div>
+                      <div className="text-muted-foreground">{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city} {a.postal_code}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            )}
+        </Card>
+        <Card className="p-6">
+          <h2 className="font-semibold">Delivery notes (optional)</h2>
+          <Textarea className="mt-3" placeholder="Gate code, landmark, etc." value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
+        </Card>
+      </div>
+      <Card className="h-fit p-6">
+        <h2 className="font-semibold">Summary</h2>
+        <div className="mt-4 space-y-2 text-sm">
+          {items.map((i) => (
+            <div key={i.id} className="flex justify-between">
+              <span className="text-muted-foreground">{i.name} × {i.quantity}</span>
+              <span>{formatPrice(i.price * i.quantity)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex justify-between border-t pt-4 font-bold">
+          <span>Total</span><span>{formatPrice(total)}</span>
+        </div>
+        <Button className="mt-6 w-full" size="lg" disabled={busy} onClick={placeOrder}>{busy ? "Placing…" : "Place order"}</Button>
+      </Card>
+    </div>
+  );
+}
