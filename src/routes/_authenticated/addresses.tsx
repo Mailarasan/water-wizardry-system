@@ -140,6 +140,36 @@ function Addresses() {
       {open && (
         <Card className="mt-4 p-6">
           <form onSubmit={add} className="grid gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <Label>Find location</Label>
+              <div className="mt-1.5 flex gap-2">
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } }}
+                  placeholder="Search address, landmark, or postal code"
+                />
+                <Button type="button" variant="outline" onClick={runSearch} disabled={searching || search.trim().length < 2}>
+                  {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  Search
+                </Button>
+              </div>
+              {results.length > 1 && (
+                <div className="mt-2 overflow-hidden rounded-md border">
+                  {results.map((r, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => applyResult(r)}
+                      className="block w-full border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-accent"
+                    >
+                      {r.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="mt-1 text-xs text-muted-foreground">We'll auto-fill street, city and postal code from the result.</p>
+            </div>
             <div><Label>Label</Label><Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="mt-1.5" required /></div>
             <div><Label>City</Label><Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="mt-1.5" required /></div>
             <div className="md:col-span-2"><Label>Address line 1</Label><Input value={form.line1} onChange={(e) => setForm({ ...form, line1: e.target.value })} className="mt-1.5" required /></div>
@@ -150,7 +180,7 @@ function Addresses() {
               <div className="mt-1.5 flex flex-wrap items-center gap-3">
                 <Button type="button" variant="outline" size="sm" onClick={detectLocation} disabled={locating}>
                   {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
-                  {form.latitude != null ? "Update location" : "Use my current location"}
+                  {form.latitude != null ? "Update from GPS" : "Use my current location"}
                 </Button>
                 {form.latitude != null && form.longitude != null ? (
                   <span className="text-xs text-muted-foreground">
@@ -158,11 +188,11 @@ function Addresses() {
                     <a className="ml-2 text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${form.latitude},${form.longitude}`}>View on map</a>
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Optional — helps the driver find you faster.</span>
+                  <span className="text-xs text-muted-foreground">GPS will auto-fill street, city and postal code.</span>
                 )}
               </div>
             </div>
-            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => { setForm(empty); setOpen(false); }}>Cancel</Button></div>
+            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => { setForm(empty); setOpen(false); setResults([]); setSearch(""); }}>Cancel</Button></div>
           </form>
         </Card>
       )}
