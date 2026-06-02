@@ -8,13 +8,23 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
-import { MapPin, Trash2, Plus } from "lucide-react";
+import { MapPin, Trash2, Plus, LocateFixed, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/addresses")({
   component: Addresses,
 });
 
-const empty = { label: "Home", line1: "", line2: "", city: "", postal_code: "" };
+type FormState = {
+  label: string;
+  line1: string;
+  line2: string;
+  city: string;
+  postal_code: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+const empty: FormState = { label: "Home", line1: "", line2: "", city: "", postal_code: "", latitude: null, longitude: null };
 
 function Addresses() {
   const { user } = useAuth();
