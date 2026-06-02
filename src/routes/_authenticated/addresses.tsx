@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { forwardGeocode, reverseGeocode, type GeocodeResult } from "@/lib/geocode.functions";
 import { toast } from "sonner";
-import { MapPin, Trash2, Plus, LocateFixed, Loader2 } from "lucide-react";
+import { MapPin, Trash2, Plus, LocateFixed, Loader2, Search } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/addresses")({
   component: Addresses,
@@ -33,14 +35,47 @@ function Addresses() {
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
 
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+
+  const fwd = useServerFn(forwardGeocode);
+  const rev = useServerFn(reverseGeocode);
+
+  const applyResult = (r: GeocodeResult) => {
+    setForm((f) => ({
+      ...f,
+      line1: r.line1 || f.line1,
+      city: r.city || f.city,
+      postal_code: r.postal_code || f.postal_code,
+      latitude: r.latitude,
+      longitude: r.longitude,
+    }));
+    setResults([]);
+    setSearch(r.display_name);
+    toast.success("Address filled from location");
+  };
+
   const detectLocation = () => {
     if (!("geolocation" in navigator)) return toast.error("Geolocation not supported in this browser");
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setForm((f) => ({ ...f, latitude: +pos.coords.latitude.toFixed(6), longitude: +pos.coords.longitude.toFixed(6) }));
+      async (pos) => {
+        const lat = +pos.coords.latitude.toFixed(6);
+        const lon = +pos.coords.longitude.toFixed(6);
+        try {
+          const { result, error } = await rev({ data: { lat, lon } });
+          if (error || !result) {
+            setForm((f) => ({ ...f, latitude: lat, longitude: lon }));
+            toast.success("Location pinned (could not auto-fill address)");
+          } else {
+            applyResult(result);
+          }
+        } catch {
+          setForm((f) => ({ ...f, latitude: lat, longitude: lon }));
+          toast.success("Location pinned");
+        }
         setLocating(false);
-        toast.success("Location pinned");
       },
       (err) => {
         setLocating(false);
@@ -48,6 +83,22 @@ function Addresses() {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const runSearch = async () => {
+    if (search.trim().length < 2) return;
+    setSearching(true);
+    try {
+      const { results: r, error } = await fwd({ data: { query: search.trim() } });
+      if (error) toast.error(error);
+      else if (r.length === 0) toast.error("No matching locations");
+      else if (r.length === 1) applyResult(r[0]);
+      else setResults(r);
+    } catch {
+      toast.error("Search failed");
+    } finally {
+      setSearching(false);
+    }
   };
 
   const { data } = useQuery({
@@ -89,6 +140,36 @@ function Addresses() {
       {open && (
         <Card className="mt-4 p-6">
           <form onSubmit={add} className="grid gap-4 md:grid-cols-2">
+            <div className="md:col-span-2">
+              <Label>Find location</Label>
+              <div className="mt-1.5 flex gap-2">
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } }}
+                  placeholder="Search address, landmark, or postal code"
+                />
+                <Button type="button" variant="outline" onClick={runSearch} disabled={searching || search.trim().length < 2}>
+                  {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                  Search
+                </Button>
+              </div>
+              {results.length > 1 && (
+                <div className="mt-2 overflow-hidden rounded-md border">
+                  {results.map((r, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => applyResult(r)}
+                      className="block w-full border-b px-3 py-2 text-left text-sm last:border-b-0 hover:bg-accent"
+                    >
+                      {r.display_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="mt-1 text-xs text-muted-foreground">We'll auto-fill street, city and postal code from the result.</p>
+            </div>
             <div><Label>Label</Label><Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} className="mt-1.5" required /></div>
             <div><Label>City</Label><Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="mt-1.5" required /></div>
             <div className="md:col-span-2"><Label>Address line 1</Label><Input value={form.line1} onChange={(e) => setForm({ ...form, line1: e.target.value })} className="mt-1.5" required /></div>
@@ -99,7 +180,7 @@ function Addresses() {
               <div className="mt-1.5 flex flex-wrap items-center gap-3">
                 <Button type="button" variant="outline" size="sm" onClick={detectLocation} disabled={locating}>
                   {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
-                  {form.latitude != null ? "Update location" : "Use my current location"}
+                  {form.latitude != null ? "Update from GPS" : "Use my current location"}
                 </Button>
                 {form.latitude != null && form.longitude != null ? (
                   <span className="text-xs text-muted-foreground">
@@ -107,11 +188,11 @@ function Addresses() {
                     <a className="ml-2 text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${form.latitude},${form.longitude}`}>View on map</a>
                   </span>
                 ) : (
-                  <span className="text-xs text-muted-foreground">Optional — helps the driver find you faster.</span>
+                  <span className="text-xs text-muted-foreground">GPS will auto-fill street, city and postal code.</span>
                 )}
               </div>
             </div>
-            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => { setForm(empty); setOpen(false); }}>Cancel</Button></div>
+            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => { setForm(empty); setOpen(false); setResults([]); setSearch(""); }}>Cancel</Button></div>
           </form>
         </Card>
       )}
