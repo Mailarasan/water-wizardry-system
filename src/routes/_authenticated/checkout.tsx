@@ -9,10 +9,13 @@ import { useAuth } from "@/lib/auth-context";
 import { useCart } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/format";
 import { toast } from "sonner";
+import { Banknote, CreditCard } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/checkout")({
   component: Checkout,
 });
+
+type PayMethod = "cod" | "online";
 
 function Checkout() {
   const { user } = useAuth();
@@ -20,6 +23,7 @@ function Checkout() {
   const nav = useNavigate();
   const [addressId, setAddressId] = useState<string | null>(null);
   const [notes, setNotes] = useState("");
+  const [payMethod, setPayMethod] = useState<PayMethod>("cod");
   const [busy, setBusy] = useState(false);
 
   const { data: addresses, isLoading } = useQuery({
@@ -38,11 +42,14 @@ function Checkout() {
     if (items.length === 0) return toast.error("Cart is empty");
     setBusy(true);
     const addr = addresses!.find((a) => a.id === addressId)!;
+    // Simulated payment: "Pay Online" marks paid immediately; COD stays pending until delivery.
+    const payment_status = payMethod === "online" ? "paid" : "pending";
     const { data: order, error } = await supabase.from("orders").insert({
       user_id: user!.id,
       total_amount: total,
       delivery_address: addr,
       notes: notes || null,
+      payment_status: payment_status as never,
     }).select().single();
     if (error || !order) { setBusy(false); return toast.error(error?.message ?? "Failed"); }
     const { error: itemsErr } = await supabase.from("order_items").insert(
@@ -51,8 +58,8 @@ function Checkout() {
     setBusy(false);
     if (itemsErr) return toast.error(itemsErr.message);
     clear();
-    toast.success("Order placed!");
-    nav({ to: "/orders/$id", params: { id: order.id } });
+    toast.success(payMethod === "online" ? "Payment received — order confirmed!" : "Order placed — pay on delivery");
+    nav({ to: "/orders/$id", params: { id: order.id }, search: { placed: 1 } });
   };
 
   if (items.length === 0) {
@@ -87,6 +94,27 @@ function Checkout() {
               </div>
             )}
         </Card>
+
+        <Card className="p-6">
+          <h2 className="font-semibold">Payment method</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${payMethod === "cod" ? "border-primary bg-accent/40" : ""}`}>
+              <input type="radio" name="pay" checked={payMethod === "cod"} onChange={() => setPayMethod("cod")} className="mt-1" />
+              <div>
+                <div className="flex items-center gap-2 font-medium"><Banknote className="h-4 w-4" /> Cash on delivery</div>
+                <div className="text-xs text-muted-foreground">Pay when your water arrives. Marked unpaid until delivery.</div>
+              </div>
+            </label>
+            <label className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 ${payMethod === "online" ? "border-primary bg-accent/40" : ""}`}>
+              <input type="radio" name="pay" checked={payMethod === "online"} onChange={() => setPayMethod("online")} className="mt-1" />
+              <div>
+                <div className="flex items-center gap-2 font-medium"><CreditCard className="h-4 w-4" /> Pay online (demo)</div>
+                <div className="text-xs text-muted-foreground">Instant confirmation. Order marked paid.</div>
+              </div>
+            </label>
+          </div>
+        </Card>
+
         <Card className="p-6">
           <h2 className="font-semibold">Delivery notes (optional)</h2>
           <Textarea className="mt-3" placeholder="Gate code, landmark, etc." value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} />
@@ -105,7 +133,12 @@ function Checkout() {
         <div className="mt-4 flex justify-between border-t pt-4 font-bold">
           <span>Total</span><span>{formatPrice(total)}</span>
         </div>
-        <Button className="mt-6 w-full" size="lg" disabled={busy} onClick={placeOrder}>{busy ? "Placing…" : "Place order"}</Button>
+        <div className="mt-2 text-xs text-muted-foreground">
+          {payMethod === "online" ? "Charged now (demo)" : "Pay on delivery"}
+        </div>
+        <Button className="mt-6 w-full" size="lg" disabled={busy} onClick={placeOrder}>
+          {busy ? "Placing…" : payMethod === "online" ? `Pay ${formatPrice(total)} & confirm` : "Place order"}
+        </Button>
       </Card>
     </div>
   );

@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, formatDate, statusLabel } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ArrowLeft, Check } from "lucide-react";
+import { PaymentBadge } from "@/components/PaymentBadge";
+import { ArrowLeft, Check, CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
+  validateSearch: z.object({ placed: z.coerce.number().optional() }),
   component: OrderDetail,
 });
 
@@ -15,6 +18,7 @@ const STEPS = ["pending", "confirmed", "out_for_delivery", "delivered"] as const
 
 function OrderDetail() {
   const { id } = Route.useParams();
+  const { placed } = Route.useSearch();
   const { data, isLoading } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
@@ -33,16 +37,35 @@ function OrderDetail() {
   const cancelled = order.order_status === "cancelled";
   const currentIdx = cancelled ? -1 : STEPS.indexOf(order.order_status as typeof STEPS[number]);
   const addr = order.delivery_address as { label: string; line1: string; line2?: string; city: string; postal_code: string };
+  const paid = order.payment_status === "paid";
 
   return (
     <div className="space-y-6">
       <Button variant="ghost" asChild className="-ml-2"><Link to="/orders"><ArrowLeft className="h-4 w-4" /> Back to orders</Link></Button>
+
+      {placed ? (
+        <Card className="flex items-start gap-3 border-success/40 bg-success/10 p-5">
+          <CheckCircle2 className="mt-0.5 h-6 w-6 text-success" />
+          <div>
+            <div className="font-semibold text-success">Order confirmed</div>
+            <p className="text-sm text-muted-foreground">
+              {paid
+                ? `Payment of ${formatPrice(order.total_amount)} received. We'll start preparing your delivery shortly.`
+                : `Total ${formatPrice(order.total_amount)} will be collected on delivery (cash on delivery).`}
+            </p>
+          </div>
+        </Card>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Order #{order.id.slice(0, 8)}</h1>
           <p className="text-sm text-muted-foreground">Placed {formatDate(order.created_at)}</p>
         </div>
-        <StatusBadge status={order.order_status} />
+        <div className="flex items-center gap-2">
+          <PaymentBadge status={order.payment_status} />
+          <StatusBadge status={order.order_status} />
+        </div>
       </div>
 
       <Card className="p-6">
@@ -78,6 +101,10 @@ function OrderDetail() {
             ))}
             <div className="mt-3 flex justify-between border-t pt-3 font-bold">
               <span>Total</span><span>{formatPrice(order.total_amount)}</span>
+            </div>
+            <div className="flex items-center justify-between pt-2 text-xs text-muted-foreground">
+              <span>Payment</span>
+              <PaymentBadge status={order.payment_status} />
             </div>
           </div>
         </Card>
