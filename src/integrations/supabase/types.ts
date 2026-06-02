@@ -21,8 +21,10 @@ export type Database = {
           id: string
           is_default: boolean
           label: string
+          latitude: number | null
           line1: string
           line2: string | null
+          longitude: number | null
           postal_code: string
           state: string | null
           user_id: string
@@ -33,8 +35,10 @@ export type Database = {
           id?: string
           is_default?: boolean
           label: string
+          latitude?: number | null
           line1: string
           line2?: string | null
+          longitude?: number | null
           postal_code: string
           state?: string | null
           user_id: string
@@ -45,8 +49,10 @@ export type Database = {
           id?: string
           is_default?: boolean
           label?: string
+          latitude?: number | null
           line1?: string
           line2?: string | null
+          longitude?: number | null
           postal_code?: string
           state?: string | null
           user_id?: string
