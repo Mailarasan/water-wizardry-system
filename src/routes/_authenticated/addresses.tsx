@@ -129,6 +129,7 @@ function Addresses() {
                       <MapPin className="h-3 w-3" />{Number(a.latitude).toFixed(5)}, {Number(a.longitude).toFixed(5)}
                     </a>
                   )}
+                </div>
               </div>
               <div className="flex gap-2">
                 {!a.is_default && <Button size="sm" variant="outline" onClick={() => setDefault(a.id)}>Set default</Button>}
