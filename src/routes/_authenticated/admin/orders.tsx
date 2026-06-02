@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PaymentBadge } from "@/components/PaymentBadge";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin/orders")({
@@ -12,6 +13,7 @@ export const Route = createFileRoute("/_authenticated/admin/orders")({
 });
 
 const STATUSES = ["pending", "confirmed", "out_for_delivery", "delivered", "cancelled"];
+const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
 
 function AdminOrders() {
   const qc = useQueryClient();
@@ -24,10 +26,17 @@ function AdminOrders() {
     },
   });
 
-  const update = async (id: string, status: string) => {
+  const updateStatus = async (id: string, status: string) => {
     const { error } = await supabase.from("orders").update({ order_status: status as never, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("Status updated");
+    qc.invalidateQueries({ queryKey: ["admin-orders"] });
+  };
+
+  const updatePayment = async (id: string, payment_status: string) => {
+    const { error } = await supabase.from("orders").update({ payment_status: payment_status as never, updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success(`Marked ${payment_status}`);
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
   };
 
@@ -44,11 +53,20 @@ function AdminOrders() {
                 <div className="text-xs text-muted-foreground">{formatDate(o.created_at)} · {addr?.line1}, {addr?.city}</div>
               </div>
               <div className="font-bold">{formatPrice(o.total_amount)}</div>
-              <StatusBadge status={o.order_status} />
-              <Select defaultValue={o.order_status} onValueChange={(v) => update(o.id, v)}>
-                <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+              <div className="flex items-center gap-2">
+                <PaymentBadge status={o.payment_status} />
+                <StatusBadge status={o.order_status} />
+              </div>
+              <Select defaultValue={o.order_status} onValueChange={(v) => updateStatus(o.id, v)}>
+                <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {STATUSES.map((s) => <SelectItem key={s} value={s}>{s.replace(/_/g, " ")}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <Select defaultValue={o.payment_status} onValueChange={(v) => updatePayment(o.id, v)}>
+                <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {PAYMENT_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                 </SelectContent>
               </Select>
             </Card>

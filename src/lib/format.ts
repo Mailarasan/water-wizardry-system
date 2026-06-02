@@ -6,3 +6,6 @@ export const formatDate = (s: string) =>
 
 export const statusLabel = (s: string) =>
   ({ pending: "Pending", confirmed: "Confirmed", out_for_delivery: "Out for Delivery", delivered: "Delivered", cancelled: "Cancelled" }[s] ?? s);
+
+export const paymentLabel = (s: string) =>
+  ({ pending: "Unpaid", paid: "Paid", failed: "Failed", refunded: "Refunded" }[s] ?? s);

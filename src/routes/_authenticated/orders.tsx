@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
+import { PaymentBadge } from "@/components/PaymentBadge";
 import { Package } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/orders")({
@@ -40,7 +41,8 @@ function Orders() {
                   <div className="font-semibold">Order #{o.id.slice(0, 8)}</div>
                   <div className="text-xs text-muted-foreground">{formatDate(o.created_at)}</div>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
+                  <PaymentBadge status={o.payment_status} />
                   <StatusBadge status={o.order_status} />
                   <div className="text-right font-bold">{formatPrice(o.total_amount)}</div>
                 </div>
