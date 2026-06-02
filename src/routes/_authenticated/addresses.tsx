@@ -35,14 +35,47 @@ function Addresses() {
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
 
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<GeocodeResult[]>([]);
+
+  const fwd = useServerFn(forwardGeocode);
+  const rev = useServerFn(reverseGeocode);
+
+  const applyResult = (r: GeocodeResult) => {
+    setForm((f) => ({
+      ...f,
+      line1: r.line1 || f.line1,
+      city: r.city || f.city,
+      postal_code: r.postal_code || f.postal_code,
+      latitude: r.latitude,
+      longitude: r.longitude,
+    }));
+    setResults([]);
+    setSearch(r.display_name);
+    toast.success("Address filled from location");
+  };
+
   const detectLocation = () => {
     if (!("geolocation" in navigator)) return toast.error("Geolocation not supported in this browser");
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setForm((f) => ({ ...f, latitude: +pos.coords.latitude.toFixed(6), longitude: +pos.coords.longitude.toFixed(6) }));
+      async (pos) => {
+        const lat = +pos.coords.latitude.toFixed(6);
+        const lon = +pos.coords.longitude.toFixed(6);
+        try {
+          const { result, error } = await rev({ data: { lat, lon } });
+          if (error || !result) {
+            setForm((f) => ({ ...f, latitude: lat, longitude: lon }));
+            toast.success("Location pinned (could not auto-fill address)");
+          } else {
+            applyResult(result);
+          }
+        } catch {
+          setForm((f) => ({ ...f, latitude: lat, longitude: lon }));
+          toast.success("Location pinned");
+        }
         setLocating(false);
-        toast.success("Location pinned");
       },
       (err) => {
         setLocating(false);
@@ -50,6 +83,22 @@ function Addresses() {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const runSearch = async () => {
+    if (search.trim().length < 2) return;
+    setSearching(true);
+    try {
+      const { results: r, error } = await fwd({ data: { query: search.trim() } });
+      if (error) toast.error(error);
+      else if (r.length === 0) toast.error("No matching locations");
+      else if (r.length === 1) applyResult(r[0]);
+      else setResults(r);
+    } catch {
+      toast.error("Search failed");
+    } finally {
+      setSearching(false);
+    }
   };
 
   const { data } = useQuery({
