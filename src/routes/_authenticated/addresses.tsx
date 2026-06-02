@@ -8,19 +8,47 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
 import { toast } from "sonner";
-import { MapPin, Trash2, Plus } from "lucide-react";
+import { MapPin, Trash2, Plus, LocateFixed, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/addresses")({
   component: Addresses,
 });
 
-const empty = { label: "Home", line1: "", line2: "", city: "", postal_code: "" };
+type FormState = {
+  label: string;
+  line1: string;
+  line2: string;
+  city: string;
+  postal_code: string;
+  latitude: number | null;
+  longitude: number | null;
+};
+
+const empty: FormState = { label: "Home", line1: "", line2: "", city: "", postal_code: "", latitude: null, longitude: null };
 
 function Addresses() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<FormState>(empty);
   const [open, setOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
+
+  const detectLocation = () => {
+    if (!("geolocation" in navigator)) return toast.error("Geolocation not supported in this browser");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((f) => ({ ...f, latitude: +pos.coords.latitude.toFixed(6), longitude: +pos.coords.longitude.toFixed(6) }));
+        setLocating(false);
+        toast.success("Location pinned");
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(err.code === err.PERMISSION_DENIED ? "Location permission denied" : "Could not get your location");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const { data } = useQuery({
     queryKey: ["addresses", user?.id],
@@ -66,7 +94,24 @@ function Addresses() {
             <div className="md:col-span-2"><Label>Address line 1</Label><Input value={form.line1} onChange={(e) => setForm({ ...form, line1: e.target.value })} className="mt-1.5" required /></div>
             <div className="md:col-span-2"><Label>Address line 2</Label><Input value={form.line2} onChange={(e) => setForm({ ...form, line2: e.target.value })} className="mt-1.5" /></div>
             <div><Label>Postal code</Label><Input value={form.postal_code} onChange={(e) => setForm({ ...form, postal_code: e.target.value })} className="mt-1.5" required /></div>
-            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button></div>
+            <div className="md:col-span-2">
+              <Label>Location</Label>
+              <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                <Button type="button" variant="outline" size="sm" onClick={detectLocation} disabled={locating}>
+                  {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
+                  {form.latitude != null ? "Update location" : "Use my current location"}
+                </Button>
+                {form.latitude != null && form.longitude != null ? (
+                  <span className="text-xs text-muted-foreground">
+                    Pinned: {form.latitude.toFixed(5)}, {form.longitude.toFixed(5)}
+                    <a className="ml-2 text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${form.latitude},${form.longitude}`}>View on map</a>
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">Optional — helps the driver find you faster.</span>
+                )}
+              </div>
+            </div>
+            <div className="md:col-span-2 flex gap-2"><Button type="submit">Save address</Button><Button type="button" variant="outline" onClick={() => { setForm(empty); setOpen(false); }}>Cancel</Button></div>
           </form>
         </Card>
       )}
@@ -79,6 +124,11 @@ function Addresses() {
                 <div>
                   <div className="font-semibold">{a.label} {a.is_default && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">Default</span>}</div>
                   <div className="text-sm text-muted-foreground">{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city} {a.postal_code}</div>
+                  {a.latitude != null && a.longitude != null && (
+                    <a className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${a.latitude},${a.longitude}`}>
+                      <MapPin className="h-3 w-3" />{Number(a.latitude).toFixed(5)}, {Number(a.longitude).toFixed(5)}
+                    </a>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
