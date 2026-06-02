@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { forwardGeocode, reverseGeocode, type GeocodeResult } from "@/lib/geocode.functions";
 import { toast } from "sonner";
-import { MapPin, Trash2, Plus, LocateFixed, Loader2 } from "lucide-react";
+import { MapPin, Trash2, Plus, LocateFixed, Loader2, Search } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/addresses")({
   component: Addresses,
