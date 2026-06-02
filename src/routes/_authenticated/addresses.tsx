@@ -29,8 +29,26 @@ const empty: FormState = { label: "Home", line1: "", line2: "", city: "", postal
 function Addresses() {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const [form, setForm] = useState(empty);
+  const [form, setForm] = useState<FormState>(empty);
   const [open, setOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
+
+  const detectLocation = () => {
+    if (!("geolocation" in navigator)) return toast.error("Geolocation not supported in this browser");
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((f) => ({ ...f, latitude: +pos.coords.latitude.toFixed(6), longitude: +pos.coords.longitude.toFixed(6) }));
+        setLocating(false);
+        toast.success("Location pinned");
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(err.code === err.PERMISSION_DENIED ? "Location permission denied" : "Could not get your location");
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
 
   const { data } = useQuery({
     queryKey: ["addresses", user?.id],
