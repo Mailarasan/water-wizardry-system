@@ -124,7 +124,11 @@ function Addresses() {
                 <div>
                   <div className="font-semibold">{a.label} {a.is_default && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">Default</span>}</div>
                   <div className="text-sm text-muted-foreground">{a.line1}{a.line2 ? `, ${a.line2}` : ""}, {a.city} {a.postal_code}</div>
-                </div>
+                  {a.latitude != null && a.longitude != null && (
+                    <a className="mt-1 inline-flex items-center gap-1 text-xs text-primary underline" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${a.latitude},${a.longitude}`}>
+                      <MapPin className="h-3 w-3" />{Number(a.latitude).toFixed(5)}, {Number(a.longitude).toFixed(5)}
+                    </a>
+                  )}
               </div>
               <div className="flex gap-2">
                 {!a.is_default && <Button size="sm" variant="outline" onClick={() => setDefault(a.id)}>Set default</Button>}
