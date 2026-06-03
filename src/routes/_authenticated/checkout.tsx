@@ -77,9 +77,9 @@ function Checkout() {
       items.map((i) => ({ order_id: order.id, product_id: i.id, product_name: i.name, unit_price: i.price, quantity: i.quantity }))
     );
     if (promo) {
-      // Best-effort increment; permissions allow update for authenticated users (see RLS).
-      await supabase.rpc as never;
-      await supabase.from("promo_codes").update({ used_count: (await supabase.from("promo_codes").select("used_count").eq("id", promo.id).single()).data?.used_count + 1 || 1 } as never).eq("id", promo.id);
+      const { data: cur } = await supabase.from("promo_codes").select("used_count").eq("id", promo.id).single();
+      const next = (cur?.used_count ?? 0) + 1;
+      await supabase.from("promo_codes").update({ used_count: next }).eq("id", promo.id);
     }
     setBusy(false);
     if (itemsErr) return toast.error(itemsErr.message);
