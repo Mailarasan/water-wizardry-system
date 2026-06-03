@@ -1,12 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { Droplet, Truck, ShieldCheck, Plus } from "lucide-react";
+import { useState } from "react";
+import { Droplet, Truck, ShieldCheck, Plus, ChevronDown, ChevronUp } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Topbar } from "@/components/Topbar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatPrice } from "@/lib/format";
 import { useCart } from "@/lib/cart-context";
+import { Stars } from "@/components/Stars";
+import { ProductReviews, useProductRatings } from "@/components/ProductReviews";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/")({
@@ -21,6 +24,7 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { add } = useCart();
+  const [openReviews, setOpenReviews] = useState<string | null>(null);
   const { data: products, isLoading } = useQuery({
     queryKey: ["products"],
     queryFn: async () => {
@@ -29,6 +33,7 @@ function Home() {
       return data;
     },
   });
+  const { data: ratings } = useProductRatings();
 
   return (
     <div className="min-h-screen bg-background">
@@ -82,39 +87,61 @@ function Home() {
           </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-3">
-            {products?.map((p) => (
-              <Card key={p.id} className="group overflow-hidden p-0">
-                <div className="relative aspect-[4/3] bg-gradient-to-br from-accent/60 to-background">
-                  <div className="absolute inset-0 grid place-items-center">
-                    <div className="relative">
-                      <Droplet className="h-32 w-32 text-primary/30" strokeWidth={1.2} />
-                      <span className="absolute inset-0 grid place-items-center text-xl font-bold text-primary">
-                        {p.size_liters}L
-                      </span>
+            {products?.map((p) => {
+              const r = ratings?.[p.id];
+              const isOpen = openReviews === p.id;
+              return (
+                <Card key={p.id} className="group overflow-hidden p-0">
+                  <div className="relative aspect-[4/3] bg-gradient-to-br from-accent/60 to-background">
+                    <div className="absolute inset-0 grid place-items-center">
+                      <div className="relative">
+                        <Droplet className="h-32 w-32 text-primary/30" strokeWidth={1.2} />
+                        <span className="absolute inset-0 grid place-items-center text-xl font-bold text-primary">
+                          {p.size_liters}L
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-semibold">{p.name}</h3>
-                      <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{p.description}</p>
+                  <div className="p-5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-semibold">{p.name}</h3>
+                        <div className="mt-1 flex items-center gap-2">
+                          <Stars value={r?.avg ?? 0} />
+                          <span className="text-xs text-muted-foreground">
+                            {r?.count ? `${r.avg.toFixed(1)} (${r.count})` : "No reviews"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground line-clamp-2">{p.description}</p>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold">{formatPrice(p.price)}</div>
+                        <div className="text-[11px] text-muted-foreground">{p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}</div>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-lg font-bold">{formatPrice(p.price)}</div>
-                      <div className="text-[11px] text-muted-foreground">{p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}</div>
-                    </div>
+                    <Button
+                      className="mt-4 w-full"
+                      disabled={p.stock <= 0}
+                      onClick={() => { add({ id: p.id, name: p.name, price: Number(p.price) }); toast.success(`${p.name} added to cart`); }}
+                    >
+                      <Plus className="h-4 w-4" /> Add to cart
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setOpenReviews(isOpen ? null : p.id)}
+                      className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary"
+                    >
+                      {isOpen ? <>Hide reviews <ChevronUp className="h-3 w-3" /></> : <>Reviews {r?.count ? `(${r.count})` : ""} <ChevronDown className="h-3 w-3" /></>}
+                    </button>
+                    {isOpen && (
+                      <div className="mt-4 border-t pt-4">
+                        <ProductReviews productId={p.id} />
+                      </div>
+                    )}
                   </div>
-                  <Button
-                    className="mt-4 w-full"
-                    disabled={p.stock <= 0}
-                    onClick={() => { add({ id: p.id, name: p.name, price: Number(p.price) }); toast.success(`${p.name} added to cart`); }}
-                  >
-                    <Plus className="h-4 w-4" /> Add to cart
-                  </Button>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>

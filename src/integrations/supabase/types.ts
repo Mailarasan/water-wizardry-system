@@ -105,10 +105,12 @@ export type Database = {
         Row: {
           created_at: string
           delivery_address: Json
+          discount_amount: number
           id: string
           notes: string | null
           order_status: Database["public"]["Enums"]["order_status"]
           payment_status: Database["public"]["Enums"]["payment_status"]
+          promo_code: string | null
           total_amount: number
           updated_at: string
           user_id: string
@@ -116,10 +118,12 @@ export type Database = {
         Insert: {
           created_at?: string
           delivery_address: Json
+          discount_amount?: number
           id?: string
           notes?: string | null
           order_status?: Database["public"]["Enums"]["order_status"]
           payment_status?: Database["public"]["Enums"]["payment_status"]
+          promo_code?: string | null
           total_amount: number
           updated_at?: string
           user_id: string
@@ -127,10 +131,12 @@ export type Database = {
         Update: {
           created_at?: string
           delivery_address?: Json
+          discount_amount?: number
           id?: string
           notes?: string | null
           order_status?: Database["public"]["Enums"]["order_status"]
           payment_status?: Database["public"]["Enums"]["payment_status"]
+          promo_code?: string | null
           total_amount?: number
           updated_at?: string
           user_id?: string
@@ -197,6 +203,75 @@ export type Database = {
         }
         Relationships: []
       }
+      promo_codes: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          discount_type: Database["public"]["Enums"]["discount_type"]
+          discount_value: number
+          expires_at: string | null
+          id: string
+          max_uses: number | null
+          min_order: number
+          used_count: number
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          discount_type: Database["public"]["Enums"]["discount_type"]
+          discount_value: number
+          expires_at?: string | null
+          id?: string
+          max_uses?: number | null
+          min_order?: number
+          used_count?: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          discount_type?: Database["public"]["Enums"]["discount_type"]
+          discount_value?: number
+          expires_at?: string | null
+          id?: string
+          max_uses?: number | null
+          min_order?: number
+          used_count?: number
+        }
+        Relationships: []
+      }
+      reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          id: string
+          product_id: string
+          rating: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          product_id: string
+          rating: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          id?: string
+          product_id?: string
+          rating?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -230,6 +305,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "customer"
+      discount_type: "percent" | "fixed"
       order_status:
         | "pending"
         | "confirmed"
@@ -365,6 +441,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "customer"],
+      discount_type: ["percent", "fixed"],
       order_status: [
         "pending",
         "confirmed",
