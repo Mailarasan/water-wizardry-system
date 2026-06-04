@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPrice, formatDate, statusLabel } from "@/lib/format";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PaymentBadge } from "@/components/PaymentBadge";
-import { ArrowLeft, Check, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Check, CheckCircle2, XCircle } from "lucide-react";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/orders/$id")({
   validateSearch: z.object({ placed: z.coerce.number().optional() }),
@@ -19,6 +22,8 @@ const STEPS = ["pending", "confirmed", "out_for_delivery", "delivered"] as const
 function OrderDetail() {
   const { id } = Route.useParams();
   const { placed } = Route.useSearch();
+  const qc = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
@@ -38,6 +43,20 @@ function OrderDetail() {
   const currentIdx = cancelled ? -1 : STEPS.indexOf(order.order_status as typeof STEPS[number]);
   const addr = order.delivery_address as { label: string; line1: string; line2?: string; city: string; postal_code: string };
   const paid = order.payment_status === "paid";
+  const canCancel = order.order_status === "pending" || order.order_status === "confirmed";
+
+  const cancelOrder = async () => {
+    setCancelling(true);
+    const { error } = await supabase
+      .from("orders")
+      .update({ order_status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("id", order.id);
+    setCancelling(false);
+    if (error) return toast.error(error.message);
+    toast.success("Order cancelled");
+    qc.invalidateQueries({ queryKey: ["order", id] });
+    qc.invalidateQueries({ queryKey: ["my-orders"] });
+  };
 
   return (
     <div className="space-y-6">
@@ -62,9 +81,30 @@ function OrderDetail() {
           <h1 className="text-2xl font-bold">Order #{order.id.slice(0, 8)}</h1>
           <p className="text-sm text-muted-foreground">Placed {formatDate(order.created_at)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <PaymentBadge status={order.payment_status} />
           <StatusBadge status={order.order_status} />
+          {canCancel && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" disabled={cancelling}>
+                  <XCircle className="h-4 w-4" /> Cancel order
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    You can only cancel while the order is still pending or confirmed. This can't be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep order</AlertDialogCancel>
+                  <AlertDialogAction onClick={cancelOrder}>Yes, cancel</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
 
