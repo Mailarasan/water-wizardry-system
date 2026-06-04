@@ -1,0 +1,1 @@
+CREATE POLICY "orders owner cancel" ON public.orders FOR UPDATE TO authenticated USING (auth.uid() = user_id AND order_status IN ('pending','confirmed')) WITH CHECK (auth.uid() = user_id AND order_status = 'cancelled');
