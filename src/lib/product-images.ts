@@ -13,8 +13,8 @@ const map: Record<number, string> = {
   35: img35, 40: img40, 45: img45, 50: img50,
 };
 
-export function productImage(sizeLiters: number | string): string {
-  const n = Math.round(Number(sizeLiters));
+export function productImage(sizeLiters: number | string | null | undefined): string {
+  const n = Math.round(Number(sizeLiters ?? 0));
   return map[n] ?? img20;
 }
 
@@ -30,7 +30,7 @@ export const productAccent: Record<number, string> = {
   50: "from-fuchsia-500/30 to-purple-500/20",
 };
 
-export function accentFor(sizeLiters: number | string): string {
-  const n = Math.round(Number(sizeLiters));
+export function accentFor(sizeLiters: number | string | null | undefined): string {
+  const n = Math.round(Number(sizeLiters ?? 0));
   return productAccent[n] ?? "from-primary/20 to-accent/20";
 }
