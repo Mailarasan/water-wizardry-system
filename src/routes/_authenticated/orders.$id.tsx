@@ -81,9 +81,30 @@ function OrderDetail() {
           <h1 className="text-2xl font-bold">Order #{order.id.slice(0, 8)}</h1>
           <p className="text-sm text-muted-foreground">Placed {formatDate(order.created_at)}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <PaymentBadge status={order.payment_status} />
           <StatusBadge status={order.order_status} />
+          {canCancel && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" disabled={cancelling}>
+                  <XCircle className="h-4 w-4" /> Cancel order
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    You can only cancel while the order is still pending or confirmed. This can't be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep order</AlertDialogCancel>
+                  <AlertDialogAction onClick={cancelOrder}>Yes, cancel</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
 
