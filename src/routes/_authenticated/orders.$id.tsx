@@ -22,6 +22,8 @@ const STEPS = ["pending", "confirmed", "out_for_delivery", "delivered"] as const
 function OrderDetail() {
   const { id } = Route.useParams();
   const { placed } = Route.useSearch();
+  const qc = useQueryClient();
+  const [cancelling, setCancelling] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["order", id],
     queryFn: async () => {
@@ -41,6 +43,20 @@ function OrderDetail() {
   const currentIdx = cancelled ? -1 : STEPS.indexOf(order.order_status as typeof STEPS[number]);
   const addr = order.delivery_address as { label: string; line1: string; line2?: string; city: string; postal_code: string };
   const paid = order.payment_status === "paid";
+  const canCancel = order.order_status === "pending" || order.order_status === "confirmed";
+
+  const cancelOrder = async () => {
+    setCancelling(true);
+    const { error } = await supabase
+      .from("orders")
+      .update({ order_status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("id", order.id);
+    setCancelling(false);
+    if (error) return toast.error(error.message);
+    toast.success("Order cancelled");
+    qc.invalidateQueries({ queryKey: ["order", id] });
+    qc.invalidateQueries({ queryKey: ["my-orders"] });
+  };
 
   return (
     <div className="space-y-6">
