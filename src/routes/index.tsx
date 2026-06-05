@@ -91,12 +91,15 @@ function Home() {
 
           <div className="relative">
             <div className="absolute -inset-4 -z-10 rounded-3xl bg-gradient-to-br from-cyan-400/40 via-fuchsia-400/30 to-amber-300/30 blur-2xl" />
-            <img
+            <LazyImage
               src={heroSplash}
               alt="Colorful splash of water with bottles in various sizes"
               width={1536}
               height={1024}
-              className="aspect-[3/2] w-full rounded-3xl border bg-card object-cover shadow-2xl"
+              sizes="(max-width: 768px) 100vw, 50vw"
+              priority
+              className="aspect-[3/2] w-full rounded-3xl border bg-card shadow-2xl"
+              imgClassName="rounded-3xl"
             />
           </div>
         </div>
