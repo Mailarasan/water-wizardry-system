@@ -134,13 +134,15 @@ function Home() {
               return (
                 <Card key={p.id} className="group relative overflow-hidden border-0 p-0 shadow-md transition-all hover:-translate-y-1 hover:shadow-2xl">
                   <div className={`relative aspect-square overflow-hidden bg-gradient-to-br ${accentFor(p.size_liters)}`}>
-                    <img
+                    <LazyImage
                       src={productImage(p.size_liters)}
                       alt={`${p.size_liters}L purified water can`}
-                      loading="lazy"
                       width={1024}
                       height={1024}
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="aspect-square"
+                      imgClassName="transition-transform duration-500 group-hover:scale-105"
+                      skeletonClassName="bg-gradient-to-br from-primary/10 to-accent/10"
                     />
                     <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-primary shadow">
                       {p.size_liters}L
