@@ -12,6 +12,8 @@ import { Stars } from "@/components/Stars";
 import { ProductReviews, useProductRatings } from "@/components/ProductReviews";
 import { productImage, accentFor } from "@/lib/product-images";
 import { LazyImage } from "@/components/LazyImage";
+import { PrefetchOnViewport } from "@/components/PrefetchOnViewport";
+import { prefetchImage } from "@/lib/prefetch-images";
 import heroSplash from "@/assets/hero-splash.jpg";
 import { toast } from "sonner";
 
