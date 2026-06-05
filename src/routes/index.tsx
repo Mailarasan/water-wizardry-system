@@ -133,79 +133,85 @@ function Home() {
             {products?.map((p) => {
               const r = ratings?.[p.id];
               const isOpen = openReviews === p.id;
+              const imgSrc = productImage(p.size_liters);
               return (
-                <Card key={p.id} className="group relative overflow-hidden border-0 p-0 shadow-md transition-all hover:-translate-y-1 hover:shadow-2xl">
-                  <div className={`relative aspect-square overflow-hidden bg-gradient-to-br ${accentFor(p.size_liters)}`}>
-                    <LazyImage
-                      src={productImage(p.size_liters)}
-                      alt={`${p.size_liters}L purified water can`}
-                      width={1024}
-                      height={1024}
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                      className="aspect-square"
-                      imgClassName="transition-transform duration-500 group-hover:scale-105"
-                      skeletonClassName="bg-gradient-to-br from-primary/10 to-accent/10"
-                    />
-                    <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-primary shadow">
-                      {p.size_liters}L
-                    </div>
-                    {p.stock <= 0 && (
-                      <div className="absolute right-3 top-3 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
-                        Sold out
+                <PrefetchOnViewport key={p.id} srcs={[imgSrc]} rootMargin="400px">
+                  <Card
+                    className="group relative overflow-hidden border-0 p-0 shadow-md transition-all hover:-translate-y-1 hover:shadow-2xl"
+                    onMouseEnter={() => prefetchImage(imgSrc)}
+                  >
+                    <div className={`relative aspect-square overflow-hidden bg-gradient-to-br ${accentFor(p.size_liters)}`}>
+                      <LazyImage
+                        src={imgSrc}
+                        alt={`${p.size_liters}L purified water can`}
+                        width={1024}
+                        height={1024}
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="aspect-square"
+                        imgClassName="transition-transform duration-500 group-hover:scale-105"
+                        skeletonClassName="bg-gradient-to-br from-primary/10 to-accent/10"
+                      />
+                      <div className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold text-primary shadow">
+                        {p.size_liters}L
                       </div>
-                    )}
-                  </div>
-                  <div className="bg-card p-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate font-semibold">{p.name}</h3>
-                        <div className="mt-1 flex items-center gap-2">
-                          <Stars value={r?.avg ?? 0} />
-                          <span className="text-xs text-muted-foreground">
-                            {r?.count ? `${r.avg.toFixed(1)} (${r.count})` : "New"}
-                          </span>
+                      {p.stock <= 0 && (
+                        <div className="absolute right-3 top-3 rounded-full bg-destructive px-3 py-1 text-xs font-bold text-destructive-foreground">
+                          Sold out
                         </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="bg-gradient-to-r from-cyan-600 to-blue-700 bg-clip-text text-xl font-bold text-transparent">
-                          {formatPrice(p.price)}
-                        </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
-                        </div>
-                      </div>
-                    </div>
-                    {p.description && (
-                      <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
-                    )}
-                    <Button
-                      className="mt-4 w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-blue-500/20 hover:opacity-90"
-                      disabled={p.stock <= 0}
-                      onClick={() => {
-                        add({ id: p.id, name: p.name, price: Number(p.price) });
-                        toast.success(`${p.name} added to cart`);
-                      }}
-                    >
-                      <Plus className="h-4 w-4" /> Add to cart
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => setOpenReviews(isOpen ? null : p.id)}
-                      className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary"
-                    >
-                      {isOpen ? (
-                        <>Hide reviews <ChevronUp className="h-3 w-3" /></>
-                      ) : (
-                        <>Reviews {r?.count ? `(${r.count})` : ""} <ChevronDown className="h-3 w-3" /></>
                       )}
-                    </button>
-                    {isOpen && (
-                      <div className="mt-4 border-t pt-4">
-                        <ProductReviews productId={p.id} />
+                    </div>
+                    <div className="bg-card p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate font-semibold">{p.name}</h3>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Stars value={r?.avg ?? 0} />
+                            <span className="text-xs text-muted-foreground">
+                              {r?.count ? `${r.avg.toFixed(1)} (${r.count})` : "New"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="bg-gradient-to-r from-cyan-600 to-blue-700 bg-clip-text text-xl font-bold text-transparent">
+                            {formatPrice(p.price)}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
+                          </div>
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </Card>
+                      {p.description && (
+                        <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{p.description}</p>
+                      )}
+                      <Button
+                        className="mt-4 w-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-md shadow-blue-500/20 hover:opacity-90"
+                        disabled={p.stock <= 0}
+                        onClick={() => {
+                          add({ id: p.id, name: p.name, price: Number(p.price) });
+                          toast.success(`${p.name} added to cart`);
+                        }}
+                      >
+                        <Plus className="h-4 w-4" /> Add to cart
+                      </Button>
+                      <button
+                        type="button"
+                        onClick={() => setOpenReviews(isOpen ? null : p.id)}
+                        className="mt-3 flex w-full items-center justify-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary"
+                      >
+                        {isOpen ? (
+                          <>Hide reviews <ChevronUp className="h-3 w-3" /></>
+                        ) : (
+                          <>Reviews {r?.count ? `(${r.count})` : ""} <ChevronDown className="h-3 w-3" /></>
+                        )}
+                      </button>
+                      {isOpen && (
+                        <div className="mt-4 border-t pt-4">
+                          <ProductReviews productId={p.id} />
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                </PrefetchOnViewport>
               );
             })}
           </div>
